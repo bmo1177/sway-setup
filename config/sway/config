@@ -9,7 +9,7 @@ set $mod Mod4
 set $term foot
 set $menu fuzzel --show drun
 set $fm nautilus
-set $browser xdg-open "https://"
+set $browser $scripts/sway-browser
 set $scripts ~/.config/sway/scripts
 
 # Matugen overwrites this (see ~/.config/matugen/config.toml [templates.sway]).
@@ -41,6 +41,7 @@ input type:touchpad {
 }
 
 # --- 3-finger touchpad gestures (Sway 1.8+ native bindgesture) ---
+#@ 3-finger swipe L/R/U/D — Workspace next/prev / fullscreen / floating terminal
 bindgesture swipe:3:right workspace prev
 bindgesture swipe:3:left workspace next
 bindgesture swipe:3:up fullscreen toggle
@@ -57,43 +58,68 @@ tiling_drag $mod
 seat seat0 xcursor_theme Adwaita 28
 
 # --- essentials ---
+#@ Super+Return — Terminal
 bindsym $mod+Return exec $term
+#@ Super+Shift+Return — Floating terminal
 bindsym $mod+Shift+Return exec $term -a float-term
 for_window [app_id="float-term"] floating enable, resize set 800 550, move position center
+#@ Super+` — Dropdown scratchpad terminal
+for_window [app_id="drop-term"] floating enable, resize set 72ppt 55ppt, move position center, move scratchpad, scratchpad show
+bindsym $mod+grave exec $scripts/sway-scratchpad
+#@ Super+D — App launcher
 bindsym $mod+d exec $menu
 # macOS-style switching: Alt+Tab = window picker, Super+Tab = workspace/window picker.
-# swayr, swayrd, wshowkeys, sov ship via programs.sway.extraPackages in
-# nixos/sway.nix, so plain names resolve in sway's exec context.
-# The `pgrep || start` guard heals a dead swayrd (socket file lingers with
-# nobody listening, which otherwise fails with "Connection refused").
-bindsym Mod1+Tab exec sh -c 'pgrep -x swayrd >/dev/null || { swayrd & sleep 1; }; exec swayr switch-window'
-bindsym $mod+Tab exec sh -c 'pgrep -x swayrd >/dev/null || { swayrd & sleep 1; }; exec swayr switch-workspace-or-window'
+#@ Alt+Tab — Window switcher (MRU)
+bindsym Mod1+Tab exec $scripts/sway-switch window
+#@ Super+Tab — Workspace/window switcher
+bindsym $mod+Tab exec $scripts/sway-switch all
+#@ Super+Shift+Tab — Workspace overview (sov)
+bindsym $mod+Shift+Tab exec $scripts/sway-sov
+#@ Super+E — Files
 bindsym $mod+e exec $fm
+#@ Super+B — Browser
 bindsym $mod+b exec $browser
+#@ Super+C — VS Code
 bindsym $mod+c exec code
+#@ Super+N — Obsidian
 bindsym $mod+n exec obsidian
+#@ Super+Q / Super+Shift+Q — Close window
 bindsym $mod+q kill
 bindsym $mod+Shift+q kill
+#@ Super+Shift+C — Reload sway config
 bindsym $mod+Shift+c reload
+#@ Super+Shift+E — Power menu
 bindsym $mod+Shift+e exec wlogout  # was sway-power script; still in $scripts as fallback
 # Super+L locks (Windows-style). --to-code binds the PHYSICAL key: plain
 # bindsym matches the 'l' keysym, which doesn't exist while the Arabic
 # layout is active (security hole — lock must work in both layouts).
 # It replaces vim-style focus-right here — use Super+Right arrow instead.
-bindsym --to-code $mod+l exec $scripts/sway-lock
+#@ Super+L — Lock screen (immediate, layout-proof)
+bindsym --to-code $mod+l exec $scripts/sway-lock --immediate
 
 # --- binnewbs ports: wallpaper picker, waybar style/layout, hide bar ---
+#@ Super+W — Wallpaper picker (yazi) + theme
 bindsym $mod+w exec $scripts/sway-wallpaper --picker
 # Fast fallback: fuzzel fuzzy list (Super+Shift+W).
+#@ Super+Shift+W — Wallpaper picker (fuzzel list)
 bindsym $mod+Shift+w exec $scripts/sway-wallpaper
+#@ Super+Ctrl+W — Theme preset (Matugen wallpaper vs Catppuccin Mocha)
+bindsym $mod+Ctrl+w exec $scripts/sway-theme
+#@ Super+Shift+P — Display layout & scale switcher
+bindsym $mod+Shift+p exec $scripts/sway-displays
+#@ Super+Ctrl+B — Waybar style menu
 bindsym $mod+Ctrl+b exec $scripts/waybar-style
+#@ Super+Alt+B — Waybar layout menu
 bindsym $mod+Alt+b exec $scripts/waybar-layout
 # NOTE: binnewbs uses $mod+h to hide waybar and $mod+l to lock, but those
 # keys are taken here by vim-style focus (h/j/k/l). Adapted equivalents:
-bindsym $mod+Ctrl+h exec pkill -SIGUSR1 -f '^waybar( |$)'
+#@ Super+Ctrl+H — Hide/show bar
+bindsym $mod+Ctrl+h exec $scripts/waybar-signal SIGUSR1
+#@ Super+R — Restart bar
 bindsym $mod+r exec $scripts/waybar-restart
 
 # --- focus / move ---
+#@ Super+Arrows / Super+HJKL — Focus window
 bindsym $mod+Left focus left
 bindsym $mod+Down focus down
 bindsym $mod+Up focus up
@@ -102,6 +128,7 @@ bindsym $mod+h focus left
 bindsym $mod+j focus down
 bindsym $mod+k focus up
 # ($mod+l locks the screen — Super+Right focuses right instead.)
+#@ Super+Shift+Arrows / Super+Shift+HJKL — Move window
 bindsym $mod+Shift+Left move left
 bindsym $mod+Shift+Down move down
 bindsym $mod+Shift+Up move up
@@ -111,25 +138,54 @@ bindsym $mod+Shift+j move down
 bindsym $mod+Shift+k move up
 bindsym $mod+Shift+l move right
 
-# --- resize (binnewbs binde resizeactive equivalent) ---
+# --- resize (instant + interactive mode activating Waybar sway/mode) ---
+#@ Super+Ctrl+Arrows — Quick resize window (50px)
 bindsym $mod+Ctrl+Left resize shrink width 50 px
 bindsym $mod+Ctrl+Right resize grow width 50 px
 bindsym $mod+Ctrl+Up resize shrink height 50 px
 bindsym $mod+Ctrl+Down resize grow height 50 px
 
+mode "resize" {
+    bindsym Left resize shrink width 10 px
+    bindsym Down resize grow height 10 px
+    bindsym Up resize shrink height 10 px
+    bindsym Right resize grow width 10 px
+    bindsym h resize shrink width 10 px
+    bindsym j resize grow height 10 px
+    bindsym k resize shrink height 10 px
+    bindsym l resize grow width 10 px
+    bindsym Shift+Left resize shrink width 50 px
+    bindsym Shift+Down resize grow height 50 px
+    bindsym Shift+Up resize shrink height 50 px
+    bindsym Shift+Right resize grow width 50 px
+    bindsym Shift+h resize shrink width 50 px
+    bindsym Shift+j resize grow height 50 px
+    bindsym Shift+k resize shrink height 50 px
+    bindsym Shift+l resize grow width 50 px
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+}
+#@ Super+Alt+R — Interactive resize mode
+bindsym $mod+Alt+r mode "resize"
+
 # --- layout ---
+#@ Super+S / T — Stacking / Tabbed layout
 bindsym $mod+s layout stacking
 bindsym $mod+t layout tabbed
+#@ Super+V / Super+Shift+V / Super+P — Split vertical / horizontal / toggle
 bindsym $mod+v splitv
 bindsym $mod+Shift+v splith
+#@ Super+F / Super+Shift+F — Fullscreen / Focus mode (hide bar)
 bindsym $mod+f fullscreen toggle
 # Total focus: fullscreen + hide bar (wallpaper gone too). Run again to restore.
 bindsym $mod+Shift+f exec $scripts/sway-focusmode
+#@ Super+Space / Super+Shift+Space — Float toggle / tiling-float focus
 bindsym $mod+space floating toggle
 bindsym $mod+Shift+space focus mode_toggle
 bindsym $mod+p split toggle
 
-# --- workspaces 1-10 (binnewbs has 10; was 1-5) ---
+# --- workspaces 1-12 ---
+#@ Super+1..0, F11/F12 — Switch to workspace 1..12 (Shift moves window)
 bindsym $mod+1 workspace number 1
 bindsym $mod+2 workspace number 2
 bindsym $mod+3 workspace number 3
@@ -154,22 +210,32 @@ bindsym $mod+Shift+9 move container to workspace number 9
 bindsym $mod+Shift+0 move container to workspace number 10
 bindsym $mod+Shift+F11 move container to workspace number 11
 bindsym $mod+Shift+F12 move container to workspace number 12
+#@ Super+Wheel — Next / previous workspace
 bindsym $mod+button5 workspace next
 bindsym $mod+button4 workspace prev
 # Pressing the current workspace number jumps back to the previous one.
 workspace_auto_back_and_forth yes
 
-# --- relative workspace nav: Super+[ / Super+] (no Fn needed on laptops) ---
+# --- relative workspace & multi-monitor nav ---
+#@ Super+[ / Super+] — Previous / next workspace (Shift moves + follows)
 bindsym $mod+bracketleft workspace prev
 bindsym $mod+bracketright workspace next
+bindsym $mod+Shift+bracketleft move container to workspace prev; workspace prev
+bindsym $mod+Shift+bracketright move container to workspace next; workspace next
+#@ Super+Ctrl+Shift+Left/Right — Move workspace to external monitor
+bindsym $mod+Ctrl+Shift+Left move workspace to output left
+bindsym $mod+Ctrl+Shift+Right move workspace to output right
 
 # --- scratchpad: stash a window, summon it on any workspace ---
+#@ Super+Minus / Super+Shift+Minus — Show / stash scratchpad window
 bindsym $mod+Shift+minus move scratchpad
 bindsym $mod+minus scratchpad show
 
 # --- cheatsheet: this whole shortcut list in a popup ---
+#@ Super+/ — This cheatsheet
 bindsym $mod+slash exec $scripts/sway-cheatsheet
-# --- night light (blue-light filter; needs gammastep, see snippet) ---
+# --- night light (blue-light filter; needs gammastep) ---
+#@ Super+Ctrl+T — Night light toggle
 bindsym $mod+Ctrl+t exec $scripts/sway-night
 
 # --- look: binnewbs gaps/rounding/blur (gaps_in 5, gaps_out 10, round 10,
@@ -189,14 +255,20 @@ shadows enable
 shadow_blur_radius 12
 shadow_color #11111bcc
 for_window [all] dim_inactive 0.15
+for_window [title="Picture-in-Picture"] dim_inactive 0
+for_window [app_id="mpv"] dim_inactive 0
+for_window [app_id="celluloid"] dim_inactive 0
+for_window [app_id="io.github.celluloid_player.Celluloid"] dim_inactive 0
+for_window [app_id="com.obsproject.Studio"] dim_inactive 0
 
-# Layer-shell eye candy (SwayFX): blur + shadow the bar and notification
+# Layer-shell eye candy (SwayFX): blur + shadow the bar, launcher, and notification
 # layers so islands float over the wallpaper. Namespaces that never appear
 # are ignored. Bar namespace verified live via get_outputs.
 layer_effects "waybar" blur disable; shadows disable
 layer_effects "swaync-control-center" blur enable; shadows enable; corner_radius 16
 layer_effects "swaync-notification-window" shadows disable
 layer_effects "gtk-layer-shell" blur enable; shadows enable
+layer_effects "launcher" blur enable; shadows enable; corner_radius 10
 
 # Single window fills the workspace: no outer gaps, no edge borders.
 smart_gaps on
@@ -239,52 +311,62 @@ exec kanshi
 # swayr daemon (Alt+Tab window switcher needs it; the CLI talks to this socket).
 exec swayrd
 # Wallpaper daemon (awww, renamed swww): picker script sets wallpaper live
-# through it; --apply restores current_wallpaper at login once daemon is up.
+# through it; --restore applies current_wallpaper quickly at login without
+# re-running matugen unless sway/colors is missing.
 exec awww-daemon
-exec $scripts/sway-wallpaper --apply
-# Night light once installed (no-op until `sudo nixos-rebuild switch`).
-exec command -v gammastep >/dev/null && gammastep
+exec $scripts/sway-wallpaper --restore
+# Night light + optional audio idle-inhibit (guarded until nixos-rebuild).
+exec sh -c 'command -v gammastep >/dev/null && exec gammastep'
+exec sh -c 'command -v sway-audio-idle-inhibit >/dev/null && exec sway-audio-idle-inhibit'
 
-# --- idle / lock: dim at 4 min, lock at 5, screens off at 10, lock on suspend.
+# --- idle / lock: dim at 4 min, lock at 5 (with 2s grace), screens off at 10, instant lock on sleep.
 # brightnessctl -s saves the level, resume (-r) restores it on activity.
-set $lock $scripts/sway-lock
 exec swayidle -w \
     timeout 240 'brightnessctl -s; brightnessctl set 15%' \
     resume 'brightnessctl -r' \
-    timeout 300 '$lock' \
+    timeout 300 '$scripts/sway-lock --idle' \
     timeout 600 'swaymsg "output * power off"' \
     resume 'swaymsg "output * power on"' \
-    before-sleep '$lock'
+    before-sleep '$scripts/sway-lock --now'
 
-# Laptop lid: lock on close (logind suspends right after; before-sleep
-# covers the resume path). Re-enable the panel if logind left it off.
-bindswitch --reload --locked lid:on exec $scripts/sway-lock
+# Laptop lid: instant lock on close (skips if docked to an external display);
+# wake internal panel cleanly on lid open.
+bindswitch --reload --locked lid:on exec $scripts/sway-lock --lid
+bindswitch --reload --locked lid:off exec swaymsg "output eDP-1 power on"
 
 # --- screen off/on toggle (press again to wake — blind-safe, no auto-wake exists).
+#@ Super+Shift+X — Screen off/on toggle
 bindsym $mod+Shift+x exec swaymsg "output * power toggle"
 
-# --- screenshots: Print = region-to-file, Mod+Print = full-to-file, Mod+Shift+S = annotate in swappy ---
-bindsym Print exec grim -g "$(slurp)" ~/Pictures/Screenshots/$(date +%Y-%m-%d-%H%M%S).png && notify-send 'Screenshot saved'
-bindsym $mod+Print exec grim ~/Pictures/Screenshots/$(date +%Y-%m-%d-%H%M%S).png && notify-send 'Screenshot saved'
-bindsym $mod+Shift+s exec grim -g "$(slurp)" - | swappy -f -
-# Ctrl+Print = region straight to clipboard (paste into chat/docs).
-bindsym Ctrl+Print exec grim -g "$(slurp)" - | wl-copy && notify-send 'Screenshot copied'
+# --- screenshots: Print = region, Mod+Print = full, Mod+Shift+S = annotate, Mod+Alt+Print = window, Mod+Shift+O = OCR ---
+#@ Print / Super+Print / Ctrl+Print — Screenshot region / full / clipboard
+bindsym Print exec $scripts/sway-screenshot --region
+bindsym $mod+Print exec $scripts/sway-screenshot --full
+#@ Super+Shift+S — Annotate screenshot (swappy)
+bindsym $mod+Shift+s exec $scripts/sway-screenshot --annotate
+bindsym Ctrl+Print exec $scripts/sway-screenshot --clipboard
+#@ Super+Alt+Print / Super+Shift+O — Active window screenshot / OCR to clipboard
+bindsym $mod+Alt+Print exec $scripts/sway-screenshot --window
+bindsym $mod+Shift+o exec $scripts/sway-screenshot --ocr
 
-# --- recording: Super+Shift+R toggles a region capture (wf-recorder,
-# --- yuv420p for Discord/Slack/QuickTime/web); Super+Shift+N = mic clip,
-# --- Super+Shift+G = instant GIF of the region ---
+# --- recording: Super+Shift+R toggles region capture, Super+Shift+N = mic clip, Super+Shift+G = GIF ---
+#@ Super+Shift+R / Super+Shift+N — Region screen recording (plain / with mic)
 bindsym $mod+Shift+r exec $scripts/sway-record
 bindsym $mod+Shift+n exec $scripts/sway-record --audio
+#@ Super+Shift+G — Region animated GIF (press again to stop early)
 bindsym $mod+Shift+g exec $scripts/sway-gif
 # --- color picker: Super+Ctrl+C copies the hex under the cursor ---
+#@ Super+Ctrl+C — Color picker (copies hex)
 bindsym $mod+Ctrl+c exec sh -c 'c=$(hyprpicker) || exit 0; printf %s "$c" | wl-copy; notify-send "Color $c copied"'
 
-# --- clipboard history ($mod+Ctrl+v frees $mod+v for splitv below) ---
+# --- clipboard history ($mod+Ctrl+v frees $mod+v for splitv above) ---
 exec wl-paste --type text --watch cliphist store
 exec wl-paste --type image --watch cliphist store
-bindsym $mod+Ctrl+v exec cliphist list | fuzzel --dmenu | cliphist decode | wl-copy
+#@ Super+Ctrl+V — Clipboard history
+bindsym $mod+Ctrl+v exec $scripts/sway-clipboard
 
 # --- media / brightness (binnewbs-style notify scripts) ---
+#@ Volume / mic / brightness keys — Adjust + notify
 bindsym XF86AudioRaiseVolume exec $scripts/sway-volume --inc
 bindsym XF86AudioLowerVolume exec $scripts/sway-volume --dec
 bindsym XF86AudioMute exec $scripts/sway-volume --toggle
@@ -297,11 +379,12 @@ bindsym XF86MonBrightnessDown exec $scripts/sway-brightness --dec
 
 # --- Browsers open wherever you are (no assigns) so links from any
 # --- workspace stay put. Idle-inhibit toggle for long runs. ---
-bindsym $mod+o exec ~/.local/bin/sway-inhibit-toggle
+#@ Super+O — Idle-inhibit toggle (training-safe)
+bindsym $mod+o exec $scripts/sway-inhibit-toggle
 # Keystroke overlay for tutorials/recordings (toggle). Bottom-corner display.
-bindsym $mod+i exec sh -c 'pgrep -x wshowkeys >/dev/null && pkill -x wshowkeys || exec wshowkeys -a bottom'
+#@ Super+I — Keystroke overlay toggle (recordings)
+bindsym $mod+i exec sh -c 'pgrep -f "(^|/)(\.)?wshowkeys(-wrapped)?( |$)" >/dev/null && pkill -f "(^|/)(\.)?wshowkeys(-wrapped)?( |$)" || exec wshowkeys -a bottom'
 
-# Polkit agent for admin GUI prompts. Glob resolves the current
-# /nix/store hash at runtime (survives updates/GC); falls back to the
-# system profile path once polkit_gnome is in environment.systemPackages.
-exec sh -c 'for p in /nix/store/*-polkit-gnome-*/libexec/polkit-gnome-authentication-agent-1 /run/current-system/sw/libexec/polkit-gnome-authentication-agent-1; do test -x "$p" && exec "$p"; done'
+# Polkit agent for admin GUI prompts. Prefer system profile path first once
+# polkit_gnome is in environment.systemPackages, then fall back to /nix/store.
+exec sh -c 'for p in /run/current-system/sw/libexec/polkit-gnome-authentication-agent-1 /nix/store/*-polkit-gnome-*/libexec/polkit-gnome-authentication-agent-1; do test -x "$p" && exec "$p"; done'

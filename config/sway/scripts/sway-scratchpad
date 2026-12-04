@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# sway-scratchpad — toggle a dedicated floating dropdown terminal ($mod+grave).
+set -euo pipefail
+
+APP_ID="${1:-drop-term}"
+
+if swaymsg -t get_tree | jq -e --arg id "$APP_ID" '.. | select(.app_id? == $id)' >/dev/null 2>&1; then
+    swaymsg "[app_id=\"$APP_ID\"] scratchpad show" >/dev/null
+else
+    exec foot -a "$APP_ID"
+fi

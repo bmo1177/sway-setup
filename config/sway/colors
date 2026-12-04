@@ -102,7 +102,7 @@ set $tertiary_fixed #c7eccb
 set $tertiary_fixed_dim #abcfb0
 
 
-client.focused $outline $outline $on_primary $outline $outline
+client.focused $primary $primary $on_primary $primary $primary
 client.focused_inactive $outline_variant $surface $on_surface $outline_variant $outline_variant
 client.unfocused $outline_variant $surface $on_surface $outline_variant $outline_variant
 client.urgent $error $error $on_primary $error $error

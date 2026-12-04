@@ -1,19 +1,16 @@
 # Matugen config — dynamic colors from wallpaper.
-# Port of binnewbs' matugen/config.toml (swww + templates) for sway.
-# Install with the snippet in ~/sway-binnewbs-snippet.nix, then press
-# $mod+w (sway-wallpaper) to pick a wallpaper and recolour everything.
+# Installed via nixos/sway.nix, then press $mod+w (sway-wallpaper) to pick
+# a wallpaper and recolour everything.
 
 [config.wallpaper]
-command = "awww"
-arguments = ["img", "--transition-type", "any", "--transition-fps", "60"]
-set = true
+# Wallpaper setting is handled once by sway-wallpaper (avoid double awww calls).
+set = false
 
 [templates.waybar]
 input_path = '~/.config/matugen/templates/colors.css'
 output_path = '~/.config/waybar/colors.css'
-# Reload Waybar; SwayNC imports colors.css — without the reload it keeps
-# stale colors until swaync is restarted manually.
-post_hook = 'pkill -SIGUSR2 waybar || true; swaync-client -rs || true'
+# Reload Waybar (via Nix-safe wrapper helper) and SwayNC CSS.
+post_hook = '~/.config/sway/scripts/waybar-signal SIGUSR2 || true; swaync-client -rs >/dev/null 2>&1 || true'
 
 [templates.sway]
 input_path = '~/.config/matugen/templates/sway-colors'

@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# sway-screenshot — safe screenshots (cancelling slurp never fails grim).
+# Modes: --region | --full | --clipboard | --annotate | --window | --ocr
+set -euo pipefail
+
+OUTDIR="$HOME/Pictures/Screenshots"
+mkdir -p "$OUTDIR"
+
+slurp_geo() {
+    local geo
+    geo="$(slurp 2>/dev/null)" || return 1
+    [ -n "${geo:-}" ] || return 1
+    printf '%s' "$geo"
+}
+
+case "${1:---region}" in
+    --region)
+        geo="$(slurp_geo)" || exit 0
+        file="$OUTDIR/$(date +%Y-%m-%d-%H%M%S).png"
+        grim -g "$geo" "$file"
+        notify-send -i "$file" 'Screenshot saved' "$(basename "$file")"
+        ;;
+    --full)
+        file="$OUTDIR/$(date +%Y-%m-%d-%H%M%S).png"
+        grim "$file"
+        notify-send -i "$file" 'Full screenshot saved' "$(basename "$file")"
+        ;;
+    --clipboard)
+        geo="$(slurp_geo)" || exit 0
+        grim -g "$geo" - | wl-copy -t image/png
+        notify-send 'Screenshot copied to clipboard'
+        ;;
+    --annotate)
+        geo="$(slurp_geo)" || exit 0
+        grim -g "$geo" - | swappy -f -
+        ;;
+    --window)
+        geo="$(swaymsg -t get_tree | jq -r '.. | select(.focused? == true and (.type? == "con" or .type? == "floating_con")) | .rect | "\(.x),\(.y) \(.width)x\(.height)"' | head -n1)"
+        [ -n "${geo:-}" ] && [ "$geo" != "null" ] || exit 0
+        file="$OUTDIR/$(date +%Y-%m-%d-%H%M%S).png"
+        grim -g "$geo" "$file"
+        wl-copy -t image/png < "$file"
+        notify-send -i "$file" 'Window screenshot saved + copied' "$(basename "$file")"
+        ;;
+    --ocr)
+        if ! command -v tesseract >/dev/null 2>&1; then
+            notify-send -u normal 'OCR unavailable' 'Install tesseract via nixos/sway.nix and rebuild'
+            exit 0
+        fi
+        geo="$(slurp_geo)" || exit 0
+        text="$(grim -g "$geo" - | tesseract stdin stdout 2>/dev/null | sed -e 's/[[:space:]]*$//')"
+        if [ -n "$text" ]; then
+            printf '%s' "$text" | wl-copy
+            notify-send 'OCR text copied' "${text:0:120}"
+        else
+            notify-send 'OCR' 'No text detected in selected region'
+        fi
+        ;;
+    *)
+        echo "Usage: sway-screenshot [--region|--full|--clipboard|--annotate|--window|--ocr]" >&2
+        exit 2
+        ;;
+esac

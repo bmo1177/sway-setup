@@ -1,7 +1,26 @@
 #!/usr/bin/env bash
 # sway-lock — sharp wallpaper bg + big clock + ring colors from Matugen.
-# The wheel follows the wallpaper: primary/tertiary/surface re-read at lock time.
+# Usage: sway-lock [--immediate|--idle|--now|--lid]
+#   --immediate (default): lock immediately with short fade-in, no grace period.
+#   --idle:                enable 2s grace period for swayidle inactivity timeouts.
+#   --now:                 instant lock (fade-in 0, no grace) for sleep/lid close.
+#   --lid:                 same as --now, but skips locking when docked with an external display.
 set -euo pipefail
+
+MODE="${1:---immediate}"
+
+# Do not stack multiple swaylock instances (e.g. lid:on followed by before-sleep).
+if pgrep -f '(^|/)(\.)?[s]waylock(-wrapped)?( |$)' >/dev/null 2>&1; then
+    exit 0
+fi
+
+if [ "$MODE" = "--lid" ] && command -v swaymsg >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
+    active_outputs="$(swaymsg -t get_outputs 2>/dev/null | jq '[.[] | select(.active)] | length' 2>/dev/null || echo 1)"
+    if [ "${active_outputs:-1}" -gt 1 ]; then
+        exit 0
+    fi
+    MODE="--now"
+fi
 
 CSS="$HOME/.config/waybar/colors.css"
 WALLPAPER="$HOME/.config/sway/current_wallpaper"
@@ -19,9 +38,15 @@ VER=$(pick tertiary a6e3a1)          # verifying = wallpaper tertiary
 WRONG=$(pick error f38ba8)           # wrong password
 CLEAR=$(pick primary_container f9e2af)
 
-ARGS=(-f --indicator --clock --timestr "%H:%M" --datestr "%a, %d %b"
+EFFECT_TIMING=(--fade-in 0.2)
+case "$MODE" in
+    --idle) EFFECT_TIMING=(--fade-in 0.2 --grace 2) ;;
+    --now)  EFFECT_TIMING=(--fade-in 0) ;;
+esac
+
+ARGS=(-f -e -F -k -l --indicator --clock --timestr "%H:%M" --datestr "%a, %d %b"
     --font "Inter" --font-size 54
-    --fade-in 0.2 --grace 2
+    "${EFFECT_TIMING[@]}"
     --effect-vignette 0.5:0.6
     --color 11111b --inside-color "$INSIDE" --inside-clear-color "$INSIDE"
     --inside-caps-lock-color "$INSIDE" --inside-ver-color "$INSIDE" --inside-wrong-color "$INSIDE"
@@ -40,7 +65,7 @@ else
     # --effect-vignette are swaylock-effects-only — passing them makes plain
     # swaylock exit with an error and the screen stays unlocked. Keep only
     # the flags it understands.
-    COMMON=(-f --color 11111b --inside-color "$INSIDE" --ring-color "$RING"
+    COMMON=(-f -e -F -k -l --color 11111b --inside-color "$INSIDE" --ring-color "$RING"
         --key-hl-color "$VER" --line-color "$INSIDE"
         --separator-color "$RING" --text-color "$TEXT")
     if [ -f "$WALLPAPER" ]; then

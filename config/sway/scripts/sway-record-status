@@ -1,11 +1,24 @@
 #!/usr/bin/env bash
-# sway-record-status — Waybar JSON for the custom/recording module.
-# Reads the PID file written by sway-record; the module polls every 2s and
-# refreshes instantly on signal 8, so no external watcher is needed.
+# sway-record-status — Waybar JSON for custom/recording with live elapsed timer.
 set -u
-PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder.pid"
-if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-    printf '{"text": " REC", "class": "recording", "tooltip": "Recording — click to stop"}\n'
+
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+PIDFILE="$RUNTIME/wf-recorder.pid"
+METAFILE="$RUNTIME/wf-recorder.meta"
+
+pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+    label=" REC"
+    if [ -f "$METAFILE" ]; then
+        start_ts="$(sed -n '1p' "$METAFILE" 2>/dev/null || true)"
+        if [[ "$start_ts" =~ ^[0-9]+$ ]]; then
+            elapsed=$(( $(date +%s) - start_ts ))
+            [ "$elapsed" -lt 0 ] && elapsed=0
+            label="$(printf ' %02d:%02d' $((elapsed / 60)) $((elapsed % 60)))"
+        fi
+    fi
+    printf '{"text": "%s", "class": "recording", "tooltip": "Recording — click to stop"}\n' "$label"
 else
+    rm -f "$PIDFILE" "$METAFILE" 2>/dev/null || true
     printf '{"text": "", "class": "idle", "tooltip": "Not recording"}\n'
 fi

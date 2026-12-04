@@ -6,18 +6,20 @@
 # or fullscreen ($mod+f) mid-session, run it twice to resync.
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 STATE="$HOME/.cache/sway-focusmode"
+mkdir -p "$(dirname "$STATE")"
 
 if [ -f "$STATE" ]; then
     swaymsg fullscreen disable
     rm -f "$STATE"
-    pkill -SIGUSR1 -f '^waybar( |$)' || true
-    notify-send 'Focus mode off' || true
+    "$SCRIPT_DIR/waybar-signal" SIGUSR1
+    notify-send -h string:x-canonical-private-synchronous:focus_notif -u low 'Focus mode off' || true
 else
     # Fullscreen first: on an empty workspace this fails and aborts
     # (set -e) with no side effects — no stale state, bar untouched.
     swaymsg fullscreen enable
     touch "$STATE"
-    pkill -SIGUSR1 -f '^waybar( |$)' || true
-    notify-send 'Focus mode on — Super+Shift+F to exit' || true
+    "$SCRIPT_DIR/waybar-signal" SIGUSR1
+    notify-send -h string:x-canonical-private-synchronous:focus_notif -u low 'Focus mode on — Super+Shift+F to exit' || true
 fi

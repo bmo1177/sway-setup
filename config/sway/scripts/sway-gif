@@ -1,14 +1,24 @@
 #!/usr/bin/env bash
 # sway-gif — animated GIF of a screen region (tech docs, PR demos, issues).
-# Bound to $mod+Shift+G. Uses slurp + wf-recorder + ffmpeg palette, saves to
-# ~/Pictures/Screenshots/gif-*.gif and copies it to the clipboard.
-#   sway-gif [--duration=N]     (default N=6 seconds)
+# Bound to $mod+Shift+G. Press again while recording to stop early and render,
+# or let it finish automatically after --duration=N seconds (default 6).
 set -euo pipefail
 
 if ! command -v wf-recorder >/dev/null 2>&1; then
     notify-send -u critical 'GIF failed' \
         'wf-recorder missing — rebuild with nixos/sway.nix'
     exit 1
+fi
+
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+PIDFILE="$RUNTIME/sway-gif.pid"
+
+# Second press stops recording early and lets the active run encode the GIF.
+existing_pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+if [[ "$existing_pid" =~ ^[0-9]+$ ]] && kill -0 "$existing_pid" 2>/dev/null; then
+    kill -INT "$existing_pid" 2>/dev/null || true
+    notify-send -u low -a Screencast 'GIF capture stopped — encoding…'
+    exit 0
 fi
 
 DURATION="${GIF_DURATION:-6}"
@@ -22,26 +32,38 @@ done
 OUTDIR="$HOME/Pictures/Screenshots"
 mkdir -p "$OUTDIR"
 GEO="$(slurp)" || exit 0
-[ -z "${GEO:-}" ] && exit 0
+[ -n "${GEO:-}" ] || exit 0
 
-TMP="$(mktemp "${XDG_RUNTIME_DIR:-/tmp}/sway-gif-XXXXXX.mp4")"
-trap 'rm -f "$TMP"' EXIT
+TMP="$(mktemp "$RUNTIME/sway-gif-XXXXXX.mp4")"
+cleanup() {
+    rm -f "$TMP" "$PIDFILE"
+}
+trap cleanup EXIT
 
-notify-send -u low -a Screencast "Recording region → GIF (~${DURATION}s)…"
+notify-send -u low -a Screencast "Recording GIF (~${DURATION}s, Super+Shift+G to stop early)…"
 
-wf-recorder -g "$GEO" -x yuv420p -f "$TMP" 2>/dev/null &
+wf-recorder -g "$GEO" -x yuv420p -f "$TMP" </dev/null >/dev/null 2>&1 &
 REC_PID=$!
-sleep "$DURATION"
+echo "$REC_PID" > "$PIDFILE"
+
+# Poll up to DURATION seconds so early SIGINT stops wait promptly.
+ticks=$((DURATION * 5))
+for _ in $(seq 1 "$ticks"); do
+    kill -0 "$REC_PID" 2>/dev/null || break
+    sleep 0.2
+done
 kill -INT "$REC_PID" 2>/dev/null || true
 wait "$REC_PID" 2>/dev/null || true
+rm -f "$PIDFILE"
 
-# Compact palette GIF: quiet dithering, loop forever, 800px wide.
+[ -s "$TMP" ] || { notify-send -u critical 'GIF failed' 'empty capture from wf-recorder'; exit 1; }
+
 GIF="$OUTDIR/gif-$(date +%Y-%m-%d-%H%M%S).gif"
 ffmpeg -y -hide_banner -loglevel error -i "$TMP" \
-    -vf "fps=15,scale=800:-1:flags=lanczos,split=s0[s1],s2[s3];[s1]palettegen=max_colors=256[p];[s3][p]paletteuse=dither=bayer" \
+    -vf "fps=15,scale=960:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3" \
     -loop 0 "$GIF" || { notify-send -u critical 'GIF failed' 'check ffmpeg / wf-recorder output'; exit 1; }
 
 if command -v wl-copy >/dev/null 2>&1; then
-    wl-copy < "$GIF" 2>/dev/null || true
+    wl-copy -t image/gif < "$GIF" 2>/dev/null || wl-copy < "$GIF" 2>/dev/null || true
 fi
 notify-send -u normal -a Screencast 'GIF saved + copied' "$(basename "$GIF")"

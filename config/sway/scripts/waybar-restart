@@ -6,18 +6,13 @@
 # sway reload does not re-run `exec` lines.
 set -euo pipefail
 
-# NOTE: match by full cmdline (-f '^name( |$)'), not -x: the Nix wrapper
-# runs as .waybar-wrapped / .swaync-wrapped, so `pkill -x waybar` never
-# matches and every restart would stack another bar.
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 if command -v swaync >/dev/null 2>&1; then
-    pkill -f '^swaync( |$)' || true
-    # Same style flag as sway's autostart line, or the bar comes back unthemed.
+    pkill -f '(^|/)(\.)?[s]waync(-wrapped)?( |$)' 2>/dev/null || true
+    # Same style flag as sway's autostart line, or the panel comes back unthemed.
     swaymsg exec 'swaync -s ~/.config/swaync/style.css' >/dev/null 2>&1 || true
 fi
-pkill -f '^waybar( |$)' || true
-# The swaync drawer module spawns a persistent swaync-client subscriber per
-# bar start; it survives the kill above and stacks up (use [s] so this script
-# can never match its own command line the way plain -f patterns can).
-pkill -f '[s]waync-client' || true
-sleep 0.5
+"$SCRIPT_DIR/waybar-signal" kill
+sleep 0.4
 swaymsg exec waybar >/dev/null 2>&1 || true

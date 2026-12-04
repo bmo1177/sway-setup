@@ -27,7 +27,7 @@
   ],
   "modules-right": [
     "custom/recording",
-    "group/notify",
+    "custom/swaync",
     "battery",
     "custom/inhibit",
     "custom/separator#blank",
@@ -60,7 +60,8 @@
     "interval": 2,
     "signal": 8,
     "on-click": "$HOME/.config/sway/scripts/sway-record",
-    "on-click-right": "$HOME/.config/sway/scripts/sway-record --audio"
+    "on-click-right": "$HOME/.config/sway/scripts/sway-record --audio",
+    "on-click-middle": "$HOME/.config/sway/scripts/sway-record --system"
   },
   "clock": {
     "interval": 1,
@@ -151,22 +152,6 @@
     ],
     "input-filename": "temp1_input"
   },
-  "backlight": {
-    "interval": 5,
-    "format": "{icon}",
-    "format-icons": [
-      " ",
-      " ",
-      " ",
-      "󰃝 ",
-      "󰃞 ",
-      "󰃟 ",
-      "󰃠 "
-    ],
-    "tooltip-format": "backlight {percent}%",
-    "on-scroll-up": "$HOME/.config/sway/scripts/sway-brightness --inc",
-    "on-scroll-down": "$HOME/.config/sway/scripts/sway-brightness --dec"
-  },
   "network": {
     "format": "{ifname}",
     "format-wifi": "{icon}",
@@ -185,13 +170,6 @@
       "󰤥",
       "󰤨"
     ]
-  },
-  "bluetooth": {
-    "format": " ",
-    "format-disabled": "󰂳",
-    "format-connected": "󰂱 {num_connections}",
-    "tooltip-format": " {device_alias}",
-    "on-click": "blueman-manager"
   },
   "pulseaudio": {
     "format": "{icon} {volume}%",
@@ -233,13 +211,13 @@
     "tooltip-format": "Left Click: Notification Center\nRight Click: Do not Disturb",
     "format": "{} {icon} ",
     "format-icons": {
-      "notification": "<span foreground='red'><sup></sup></span>",
+      "notification": "<span foreground='#f38ba8'><sup></sup></span>",
       "none": "",
-      "dnd-notification": "<span foreground='red'><sup></sup></span>",
+      "dnd-notification": "<span foreground='#f38ba8'><sup></sup></span>",
       "dnd-none": "",
-      "inhibited-notification": "<span foreground='red'><sup></sup></span>",
+      "inhibited-notification": "<span foreground='#f38ba8'><sup></sup></span>",
       "inhibited-none": "",
-      "dnd-inhibited-notification": "<span foreground='red'><sup></sup></span>",
+      "dnd-inhibited-notification": "<span foreground='#f38ba8'><sup></sup></span>",
       "dnd-inhibited-none": ""
     },
     "return-type": "json",
@@ -286,17 +264,6 @@
       "temperature"
     ]
   },
-  "group/notify": {
-    "orientation": "inherit",
-    "drawer": {
-      "transition-duration": 500,
-      "children-class": "custom-swaync",
-      "transition-left-to-right": false
-    },
-    "modules": [
-      "custom/swaync"
-    ]
-  },
   "sway/workspaces": {
     "disable-scroll": true,
     "all-outputs": true,
@@ -324,7 +291,7 @@
   },
   "custom/launcher-browser": {
     "format": "",
-    "on-click": "xdg-open https://",
+    "on-click": "$HOME/.config/sway/scripts/sway-browser",
     "tooltip": true,
     "tooltip-format": "Browser"
   },
@@ -335,7 +302,7 @@
     "tooltip-format": "Files"
   },
   "custom/launcher-code": {
-    "format": "",
+    "format": "󰨞",
     "on-click": "code",
     "tooltip": true,
     "tooltip-format": "VS Code"

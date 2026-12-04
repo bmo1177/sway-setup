@@ -1,37 +1,37 @@
 #!/usr/bin/env bash
 # sway-brightness — screen backlight with notifications.
-# Port of binnewbs' brightness.sh (JaKooLit). Step 10, floor 5%.
+# Floor 1% with fine 2% steps below 10% for dark-room laptop comfort.
 set -euo pipefail
 
-STEP=10
-
 get_backlight() {
-    brightnessctl -m | cut -d, -f4 | tr -d '%'
+    brightnessctl -m 2>/dev/null | head -n1 | cut -d, -f4 | tr -d '%' || echo 0
 }
 
 notify_user() {
     local current="$1"
     notify-send -h string:x-canonical-private-synchronous:brightness_notif \
-        -h "int:value:$current" -u low "Screen" "Brightness:$current%"
+        -h "int:value:$current" -u low "Screen" "Brightness: ${current}%"
 }
 
 change_backlight() {
-    local current new_brightness
+    local dir="$1" current step new_brightness
     current="$(get_backlight)"
-    if [ "$1" = "+${STEP}%" ]; then
-        new_brightness=$((current + STEP))
+    if [ "$dir" = "inc" ]; then
+        step=$(( current < 10 ? 2 : 10 ))
+        new_brightness=$((current + step))
     else
-        new_brightness=$((current - STEP))
+        step=$(( current <= 12 ? 2 : 10 ))
+        new_brightness=$((current - step))
     fi
-    if [ "$new_brightness" -lt 5 ]; then new_brightness=5; fi
+    if [ "$new_brightness" -lt 1 ]; then new_brightness=1; fi
     if [ "$new_brightness" -gt 100 ]; then new_brightness=100; fi
-    brightnessctl set "${new_brightness}%"
+    brightnessctl set "${new_brightness}%" >/dev/null
     notify_user "$new_brightness"
 }
 
 case "${1:-}" in
     --get) get_backlight ;;
-    --inc) change_backlight "+${STEP}%" ;;
-    --dec) change_backlight "${STEP}%-" ;;
+    --inc) change_backlight inc ;;
+    --dec) change_backlight dec ;;
     *) get_backlight ;;
 esac

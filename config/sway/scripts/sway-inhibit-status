@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# sway-inhibit-status — Waybar JSON for the custom/inhibit module.
+# Reads the PID file written by sway-inhibit-toggle and cleans stale entries.
+set -u
+
+PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/sway-inhibit.pid"
+
+is_active() {
+    local pid cmd
+    [ -f "$PIDFILE" ] || return 1
+    pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+    [[ "$cmd" == *systemd-inhibit* || "$cmd" == *sleep* ]]
+}
+
+if is_active; then
+    printf '{"text": "", "alt": "activated", "class": "activated", "tooltip": "Idle inhibit ON — click or Super+O to disable"}\n'
+else
+    rm -f "$PIDFILE" 2>/dev/null || true
+    printf '{"text": "", "alt": "deactivated", "class": "deactivated", "tooltip": "Idle inhibit OFF — click or Super+O to enable"}\n'
+fi

@@ -1,6 +1,6 @@
 {
     "label" : "lock",
-    "action" : "$HOME/.config/sway/scripts/sway-lock",
+    "action" : "$HOME/.config/sway/scripts/sway-lock --immediate",
     "text" : "Lock",
     "keybind" : "l"
 }
@@ -12,13 +12,13 @@
 }
 {
     "label" : "suspend",
-    "action" : "systemctl suspend",
+    "action" : "$HOME/.config/sway/scripts/sway-lock --now && sleep 0.2 && systemctl suspend",
     "text" : "Suspend",
     "keybind" : "u"
 }
 {
     "label" : "hibernate",
-    "action" : "systemctl hibernate",
+    "action" : "$HOME/.config/sway/scripts/sway-lock --now && sleep 0.2 && systemctl hibernate",
     "text" : "Hibernate",
     "keybind" : "h"
 }

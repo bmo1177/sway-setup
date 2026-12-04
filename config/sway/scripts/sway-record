@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # sway-record — region screen recording toggle (wf-recorder + slurp).
 # Bound to $mod+Shift+R in ~/.config/sway/config; Super+Shift+N passes
-# --audio for mic capture. Files land in ~/Videos/screencasts/.
-# Press again to stop (SIGINT finalizes the mp4; -x yuv420p keeps the file
-# playable everywhere: Discord, Slack, QuickTime, browsers, web players).
+# --audio for mic capture; --system records default desktop output monitor.
+# Press again to stop cleanly and wait for mp4 finalization.
 set -euo pipefail
 
 if ! command -v wf-recorder >/dev/null 2>&1; then
@@ -12,40 +11,64 @@ if ! command -v wf-recorder >/dev/null 2>&1; then
     exit 1
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTDIR="$HOME/Videos/screencasts"
-PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/wf-recorder.pid"
+RUNTIME="${XDG_RUNTIME_DIR:-/tmp}"
+PIDFILE="$RUNTIME/wf-recorder.pid"
+METAFILE="$RUNTIME/wf-recorder.meta"
 
-# Tell the top bar to refresh the custom/recording module (signal 8).
 notify_bar() {
-    pkill -RTMIN+8 -f 'waybar(-wrapped)?$' 2>/dev/null || true
+    "$SCRIPT_DIR/waybar-signal" RTMIN+8
 }
 
-if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
-    kill -INT "$(cat "$PIDFILE")" 2>/dev/null || true
-    rm -f "$PIDFILE"
+existing_pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+if [[ "$existing_pid" =~ ^[0-9]+$ ]] && kill -0 "$existing_pid" 2>/dev/null; then
+    FILE=""
+    [ -f "$METAFILE" ] && FILE="$(sed -n '2p' "$METAFILE" 2>/dev/null || true)"
+    kill -INT "$existing_pid" 2>/dev/null || true
+    for _ in $(seq 1 50); do
+        kill -0 "$existing_pid" 2>/dev/null || break
+        sleep 0.1
+    done
+    rm -f "$PIDFILE" "$METAFILE"
     notify_bar
-    notify-send 'Recording stopped — finalizing mp4…'
+    notify-send -u normal -a Screencast 'Recording saved' "${FILE:+$(basename "$FILE")}"
     exit 0
 fi
 
+rm -f "$PIDFILE" "$METAFILE"
 mkdir -p "$OUTDIR"
 GEO="$(slurp)" || exit 0
+[ -n "${GEO:-}" ] || exit 0
 FILE="$OUTDIR/$(date +%Y-%m-%d-%H%M%S).mp4"
 
-# --audio: record the default mic source alongside the screen.
 AUDIO_ARGS=()
-if [ "${1:-}" = "--audio" ]; then
-    AUDIO_ARGS=(--audio)
-fi
+AUDIO_LABEL=""
+case "${1:-}" in
+    --audio)
+        AUDIO_ARGS=(--audio)
+        AUDIO_LABEL=" with mic"
+        ;;
+    --system)
+        if command -v pactl >/dev/null 2>&1; then
+            SINK_MON="$(pactl get-default-sink 2>/dev/null || true).monitor"
+            if [ "$SINK_MON" != ".monitor" ]; then
+                AUDIO_ARGS=(--audio="$SINK_MON")
+                AUDIO_LABEL=" with desktop audio"
+            fi
+        fi
+        ;;
+esac
 
 notify-send -u low -a Screencast \
-    "Recording region… ($(basename "$FILE"))${AUDIO_ARGS:+ with mic}"
+    "Recording region… ($(basename "$FILE"))${AUDIO_LABEL}"
 
-wf-recorder -g "$GEO" -x yuv420p "${AUDIO_ARGS[@]}" -f "$FILE" &
+wf-recorder -g "$GEO" -x yuv420p "${AUDIO_ARGS[@]}" -f "$FILE" </dev/null >/dev/null 2>&1 &
 REC_PID=$!
 echo "$REC_PID" > "$PIDFILE"
+printf '%s\n%s\n' "$(date +%s)" "$FILE" > "$METAFILE"
 notify_bar
 
 wait "$REC_PID" 2>/dev/null || true
-rm -f "$PIDFILE"
+rm -f "$PIDFILE" "$METAFILE"
 notify_bar

@@ -5,20 +5,32 @@
 # state always matches the script's.
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PIDFILE="${XDG_RUNTIME_DIR:-/tmp}/sway-inhibit.pid"
 
 notify_bar() {
-  pkill -RTMIN+9 -f 'waybar(-wrapped)?$' 2>/dev/null || true
+  "$SCRIPT_DIR/waybar-signal" RTMIN+9
 }
 
-if [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; then
+is_active() {
+  local pid cmd
+  [ -f "$PIDFILE" ] || return 1
+  pid="$(cat "$PIDFILE" 2>/dev/null || true)"
+  [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$pid" 2>/dev/null || return 1
+  cmd="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null || true)"
+  [[ "$cmd" == *systemd-inhibit* || "$cmd" == *sleep* ]]
+}
+
+if is_active; then
   kill "$(cat "$PIDFILE")" 2>/dev/null || true
   rm -f "$PIDFILE"
-  notify-send 'Idle inhibit OFF'
+  notify-send -h string:x-canonical-private-synchronous:inhibit_notif -u low 'Idle inhibit OFF'
   notify_bar
 else
-  systemd-inhibit --what=idle --who=sway --why='user toggle ($mod+o)' sleep infinity &
+  rm -f "$PIDFILE"
+  nohup systemd-inhibit --what=idle --who=sway --why='user toggle ($mod+o)' sleep infinity </dev/null >/dev/null 2>&1 &
   echo $! > "$PIDFILE"
-  notify-send 'Idle inhibit ON — training safe from lock/suspend'
+  notify-send -h string:x-canonical-private-synchronous:inhibit_notif -u low 'Idle inhibit ON — training safe from lock/suspend'
   notify_bar
 fi

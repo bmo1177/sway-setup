@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# sway-doctor — validate sway_setup configs, scripts, symlinks, and runtime health.
+# Usage:
+#   sway-doctor [--repo [path]]
+set -euo pipefail
+
+REPO_MODE=false
+TARGET_CFG="$HOME/.config"
+REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
+
+case "${1:-}" in
+    --repo)
+        REPO_MODE=true
+        REPO_ROOT="${2:-$REPO_ROOT}"
+        TARGET_CFG="$REPO_ROOT/config"
+        ;;
+    --help|-h)
+        echo "Usage: sway-doctor [--repo [repo-path]]"
+        exit 0
+        ;;
+esac
+
+errors=0
+warnings=0
+
+ok()   { printf '  [OK]   %s\n' "$1"; }
+warn() { printf '  [WARN] %s\n' "$1"; warnings=$((warnings + 1)); }
+fail() { printf '  [FAIL] %s\n' "$1"; errors=$((errors + 1)); }
+
+echo "==> Checking configs in $TARGET_CFG"
+
+# 1. Shell syntax + executable bits + shellcheck
+scripts=("$TARGET_CFG"/sway/scripts/*)
+if [ "$REPO_MODE" = true ] && [ -f "$REPO_ROOT/install.sh" ]; then
+    scripts+=("$REPO_ROOT/install.sh")
+fi
+
+if bash -n "${scripts[@]}" 2>/dev/null; then
+    ok "bash syntax valid across ${#scripts[@]} scripts"
+else
+    fail "bash -n syntax error in scripts"
+fi
+
+non_exec=0
+for s in "$TARGET_CFG"/sway/scripts/*; do
+    [ -x "$s" ] || { warn "not executable: $s"; non_exec=$((non_exec + 1)); }
+done
+[ "$non_exec" -eq 0 ] && ok "all sway scripts executable"
+
+if command -v shellcheck >/dev/null 2>&1; then
+    if shellcheck -S warning "${scripts[@]}" >/dev/null 2>&1; then
+        ok "shellcheck clean"
+    else
+        warn "shellcheck warnings found (run shellcheck -S warning)"
+    fi
+fi
+
+# 2. JSON configs
+for jf in \
+    "$TARGET_CFG/waybar/configs/bintang-default" \
+    "$TARGET_CFG/waybar/configs/compact" \
+    "$TARGET_CFG/swaync/config.json"; do
+    if [ -f "$jf" ]; then
+        if jq empty "$jf" >/dev/null 2>&1; then
+            ok "valid JSON: ${jf#"$TARGET_CFG/"}"
+        else
+            fail "invalid JSON: $jf"
+        fi
+    else
+        warn "missing JSON config: $jf"
+    fi
+done
+
+# 3. Waybar symlinks
+for link_name in config style.css; do
+    p="$TARGET_CFG/waybar/$link_name"
+    if [ -L "$p" ] && [ -e "$p" ]; then
+        ok "waybar/$link_name -> $(readlink "$p")"
+    elif [ -e "$p" ]; then
+        warn "waybar/$link_name is a regular file (layout/style switcher expects symlink)"
+    else
+        fail "waybar/$link_name missing or broken"
+    fi
+done
+
+# 4. Fuzzel config
+if command -v fuzzel >/dev/null 2>&1; then
+    if [ "$REPO_MODE" = true ]; then
+        if fuzzel --check-config --config="$TARGET_CFG/fuzzel/fuzzel.ini" >/dev/null 2>&1; then
+            ok "fuzzel.ini config valid"
+        else
+            fail "fuzzel.ini failed --check-config"
+        fi
+    elif fuzzel --check-config >/dev/null 2>&1; then
+        ok "fuzzel config valid"
+    else
+        fail "fuzzel failed --check-config"
+    fi
+fi
+
+# 5. Sway config syntax
+if command -v sway >/dev/null 2>&1; then
+    if sway -C -c "$TARGET_CFG/sway/config" >/dev/null 2>&1; then
+        ok "sway -C validation passed"
+    else
+        fail "sway -C validation failed"
+    fi
+fi
+
+# 6. Runtime checks (skip when validating repo statically)
+if [ "$REPO_MODE" = false ]; then
+    echo "==> Checking runtime tools & session state"
+    for cmd in sway swaymsg waybar foot fuzzel swaync kanshi grim slurp swappy wl-copy cliphist brightnessctl pamixer playerctl swayidle swaylock awww matugen gammastep swayr wshowkeys sov wf-recorder hyprpicker wlogout yazi; do
+        if ! command -v "$cmd" >/dev/null 2>&1; then
+            warn "missing runtime binary: $cmd"
+        fi
+    done
+
+    for opt in tesseract sway-audio-idle-inhibit nwg-displays; do
+        command -v "$opt" >/dev/null 2>&1 || warn "optional enhanced binary missing until nixos-rebuild: $opt"
+    done
+
+    if id -nG | grep -qw input; then
+        ok "user in 'input' group (wshowkeys ready)"
+    else
+        warn "user not in 'input' group (wshowkeys needs input group)"
+    fi
+
+    if [ -L "$TARGET_CFG/sway/current_wallpaper" ] && [ -e "$TARGET_CFG/sway/current_wallpaper" ]; then
+        ok "current_wallpaper -> $(readlink "$TARGET_CFG/sway/current_wallpaper")"
+    else
+        warn "no valid current_wallpaper symlink yet (press Super+W)"
+    fi
+
+    if command -v systemctl >/dev/null 2>&1; then
+        state="$(systemctl --user is-enabled swaync.service 2>/dev/null || true)"
+        if [ "$state" = "masked" ]; then
+            ok "swaync.service masked (single owner via sway exec)"
+        elif [ "$state" = "enabled" ]; then
+            warn "swaync.service enabled alongside sway exec (consider masking)"
+        fi
+    fi
+fi
+
+echo "==> Summary: $errors error(s), $warnings warning(s)"
+[ "$errors" -eq 0 ]

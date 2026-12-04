@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# waybar-signal — send signals to Waybar safely on NixOS (.waybar-wrapped).
+# Usage: waybar-signal <SIGUSR1|SIGUSR2|RTMIN+8|RTMIN+9|kill>
+set -euo pipefail
+
+# Bracket trick prevents pkill -f from matching its own cmdline;
+# anchors avoid matching helper scripts like waybar-restart or waybar-style.
+WAYBAR_PATTERN='(^|/)(\.)?[w]aybar(-wrapped)?( |$)'
+
+sig="${1:-}"
+[ -n "$sig" ] || exit 2
+
+case "$sig" in
+    kill)
+        pkill -f "$WAYBAR_PATTERN" 2>/dev/null || true
+        pkill -f '(^|/)(\.)?[s]waync-client( |$)' 2>/dev/null || true
+        ;;
+    SIGUSR1|USR1|SIGUSR2|USR2|RTMIN+*)
+        pkill "-$sig" -f "$WAYBAR_PATTERN" 2>/dev/null || true
+        ;;
+    *)
+        echo "Unknown signal: $sig" >&2
+        exit 2
+        ;;
+esac

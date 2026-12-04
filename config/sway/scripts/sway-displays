@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# sway-displays — quick monitor layout, scale, and kanshi switcher.
+# Bound to $mod+Shift+p in ~/.config/sway/config.
+set -euo pipefail
+
+INTERNAL="eDP-1"
+
+first_external() {
+    swaymsg -t get_outputs 2>/dev/null \
+        | jq -r --arg int "$INTERNAL" '.[] | select(.name != $int) | .name' \
+        | head -n1
+}
+
+ext="$(first_external || true)"
+
+menu_items=()
+if command -v nwg-displays >/dev/null 2>&1; then
+    menu_items+=("Open nwg-displays (GUI)")
+fi
+menu_items+=("Laptop only ($INTERNAL @ 1.25x)")
+if [ -n "$ext" ]; then
+    menu_items+=(
+        "Extend right ($INTERNAL + $ext)"
+        "Extend left ($ext + $INTERNAL)"
+        "External only ($ext clamshell)"
+    )
+fi
+menu_items+=(
+    "Scale $INTERNAL -> 1.0x"
+    "Scale $INTERNAL -> 1.25x"
+    "Scale $INTERNAL -> 1.5x"
+    "Reload kanshi profiles"
+)
+
+choice="$(printf '%s\n' "${menu_items[@]}" | fuzzel --dmenu --prompt 'Displays: ')" || exit 0
+[ -n "${choice:-}" ] || exit 0
+
+case "$choice" in
+    "Open nwg-displays (GUI)")
+        exec nwg-displays
+        ;;
+    "Laptop only"*)
+        swaymsg output "$INTERNAL" enable scale 1.25 pos 0 0
+        [ -n "$ext" ] && swaymsg output "$ext" disable
+        notify-send -u low 'Displays' "$INTERNAL only"
+        ;;
+    "Extend right"*)
+        swaymsg output "$INTERNAL" enable scale 1.25 pos 0 0
+        swaymsg output "$ext" enable pos 1536 0
+        notify-send -u low 'Displays' "$INTERNAL + $ext (right)"
+        ;;
+    "Extend left"*)
+        swaymsg output "$ext" enable pos 0 0
+        swaymsg output "$INTERNAL" enable scale 1.25 pos 1920 0
+        notify-send -u low 'Displays' "$ext + $INTERNAL (left)"
+        ;;
+    "External only"*)
+        swaymsg output "$ext" enable pos 0 0
+        swaymsg output "$INTERNAL" disable
+        notify-send -u low 'Displays' "$ext only (clamshell)"
+        ;;
+    "Scale $INTERNAL -> 1.0x")
+        swaymsg output "$INTERNAL" scale 1.0
+        ;;
+    "Scale $INTERNAL -> 1.25x")
+        swaymsg output "$INTERNAL" scale 1.25
+        ;;
+    "Scale $INTERNAL -> 1.5x")
+        swaymsg output "$INTERNAL" scale 1.5
+        ;;
+    "Reload kanshi profiles")
+        pkill -f '(^|/)(\.)?[k]anshi(-wrapped)?( |$)' 2>/dev/null || true
+        swaymsg exec kanshi >/dev/null 2>&1 || true
+        notify-send -u low 'Displays' 'Reloaded kanshi'
+        ;;
+esac

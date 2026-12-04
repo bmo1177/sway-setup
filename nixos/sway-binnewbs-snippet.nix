@@ -1,27 +1,11 @@
 # =====================================================================
-# Sway binnewbs-rice additions — paste into /etc/nixos/configuration.nix
+# Sway minimal packages snippet — paste into /etc/nixos/configuration.nix
 # (merge the list into programs.sway.extraPackages), then:
 #   sudo nixos-rebuild switch
 #
-# What it adds (ports of binnewbs/arch-hyprland pieces already configured
-# in ~/.config, waiting for these binaries):
-#   matugen                  wallpaper-driven dynamic colors ($mod+w)
-#   aww                     smooth wallpaper transitions (renamed from swww in nixpkgs)
-#   swaynotificationcenter   notification center (custom/swaync in waybar)
-#   wlogout                  power menu ($mod+Shift+e)
-#   pavucontrol              volume mixer (waybar right-click)
-#   blueman                  bluetooth manager (waybar click)
-#   yazi                     terminal file manager
-#   hyprpicker               color picker ($mod+Ctrl+c)
-#   wf-recorder              region screen recording ($mod+Shift+r)
-#   gammastep                night light / blue-light filter ($mod+Ctrl+t)
-#   celluloid                video player (mpv frontend, Wayland-native)
-#   file-roller              archive manager (zip/tar/7z in Files)
-#   nwg-look                 GUI to tweak GTK theme / fonts / cursor live
-#   obs-studio               screen recording (Wayland capture, scenes, mic mix)
-#   kdenlive                 general video editing (timeline, effects, titles)
-# After rebuilding: sway uses swaync (exec swaync in ~/.config/sway/config).
-# config/mako/ stays as an unused fallback — delete it if you never use mako.
+# Prefer importing nixos/sway.nix directly (or inputs.sway_setup.nixosModules.default
+# in flake.nix) so swayfx, swaylock-effects, fonts, portals, bash, and tmux
+# are all wired declaratively.
 # =====================================================================
 
   programs.sway.extraPackages = with pkgs; [
@@ -39,9 +23,15 @@
     file-roller
     libnotify
     nwg-look
+    nwg-displays
     obs-studio
-    kdenlive
+    kdePackages.kdenlive
     polkit_gnome
+    swayr
+    wshowkeys
+    sov
+    tesseract
+    sway-audio-idle-inhibit
   ];
 # Full importable version with every runtime dep — incl. the swayfx
 # package (blur/shadows/rounding), swaylock-effects and the bar/lock

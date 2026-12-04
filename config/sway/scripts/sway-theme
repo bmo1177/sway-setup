@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# sway-theme — switch cleanly between Matugen wallpaper theming and
+# canonical Catppuccin Mocha across Sway, Waybar, SwayNC, wlogout, fuzzel,
+# GTK 3/4, and fzf (foot and starship stay fixed).
+# Bound to $mod+Ctrl+w in ~/.config/sway/config.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+apply_catppuccin_mocha() {
+    mkdir -p \
+        "$HOME/.config/sway" \
+        "$HOME/.config/waybar" \
+        "$HOME/.config/fuzzel" \
+        "$HOME/.config/gtk-3.0" \
+        "$HOME/.config/gtk-4.0" \
+        "$HOME/.config/fzf"
+
+    cat > "$HOME/.config/sway/colors" <<'EOF'
+# Sway colors — Catppuccin Mocha preset (via sway-theme).
+set $background #1e1e2e
+set $error #f38ba8
+set $error_container #45293b
+set $inverse_on_surface #181825
+set $inverse_primary #7287fd
+set $inverse_surface #cdd6f4
+set $on_background #cdd6f4
+set $on_error #11111b
+set $on_error_container #f38ba8
+set $on_primary #11111b
+set $on_primary_container #f5e0dc
+set $on_secondary #11111b
+set $on_secondary_container #cdd6f4
+set $on_surface #cdd6f4
+set $on_surface_variant #bac2de
+set $on_tertiary #11111b
+set $on_tertiary_container #a6e3a1
+set $outline #7f849c
+set $outline_variant #585b70
+set $primary #cba6f7
+set $primary_container #3b3054
+set $secondary #89b4fa
+set $secondary_container #313244
+set $surface #1e1e2e
+set $surface_bright #45475a
+set $surface_container #181825
+set $surface_container_high #313244
+set $surface_container_highest #45475a
+set $surface_container_low #181825
+set $surface_container_lowest #11111b
+set $surface_variant #313244
+set $tertiary #a6e3a1
+set $tertiary_container #284234
+
+client.focused $primary $primary $on_primary $primary $primary
+client.focused_inactive $outline_variant $surface $on_surface $outline_variant $outline_variant
+client.unfocused $outline_variant $surface $on_surface $outline_variant $outline_variant
+client.urgent $error $error $on_primary $error $error
+EOF
+
+    cat > "$HOME/.config/waybar/colors.css" <<'EOF'
+/* CSS Colors — Catppuccin Mocha preset (via sway-theme) */
+@define-color background #1e1e2e;
+@define-color error #f38ba8;
+@define-color error_container #45293b;
+@define-color inverse_on_surface #181825;
+@define-color inverse_primary #7287fd;
+@define-color inverse_surface #cdd6f4;
+@define-color on_background #cdd6f4;
+@define-color on_error #11111b;
+@define-color on_error_container #f38ba8;
+@define-color on_primary #11111b;
+@define-color on_primary_container #f5e0dc;
+@define-color on_secondary #11111b;
+@define-color on_secondary_container #cdd6f4;
+@define-color on_surface #cdd6f4;
+@define-color on_surface_variant #bac2de;
+@define-color on_tertiary #11111b;
+@define-color on_tertiary_container #a6e3a1;
+@define-color outline #7f849c;
+@define-color outline_variant #585b70;
+@define-color primary #cba6f7;
+@define-color primary_container #3b3054;
+@define-color secondary #89b4fa;
+@define-color secondary_container #313244;
+@define-color surface #1e1e2e;
+@define-color surface_bright #45475a;
+@define-color surface_container #181825;
+@define-color surface_container_high #313244;
+@define-color surface_container_highest #45475a;
+@define-color surface_container_low #181825;
+@define-color surface_container_lowest #11111b;
+@define-color surface_variant #313244;
+@define-color tertiary #a6e3a1;
+@define-color tertiary_container #284234;
+@define-color on_secondary_fixed_variant #313244;
+EOF
+
+    cp -f "$HOME/.config/waybar/colors.css" "$HOME/.config/gtk-3.0/colors.css"
+    cp -f "$HOME/.config/waybar/colors.css" "$HOME/.config/gtk-4.0/colors.css"
+
+    cat > "$HOME/.config/fuzzel/colors.ini" <<'EOF'
+# Fuzzel colors — Catppuccin Mocha preset (via sway-theme).
+[colors]
+background=1e1e2ee6
+text=cdd6f4ff
+match=f38ba8ff
+selection=313244ff
+selection-text=cdd6f4ff
+border=cba6f7ff
+EOF
+
+    cat > "$HOME/.config/fzf/colors.sh" <<'EOF'
+# fzf theme — Catppuccin Mocha preset (via sway-theme).
+export FZF_DEFAULT_OPTS="--height=45% --layout=reverse --border=rounded --info=inline --prompt='❯ ' --color=fg:#cdd6f4,bg:#1e1e2e,hl:#cba6f7,fg+:#cdd6f4,bg+:#313244,hl+:#cba6f7,info:#7f849c,prompt:#cba6f7,pointer:#f5e0dc,marker:#a6e3a1,spinner:#a6e3a1,header:#89b4fa,border:#585b70"
+EOF
+
+    "$SCRIPT_DIR/waybar-signal" SIGUSR2
+    command -v swaync-client >/dev/null 2>&1 && swaync-client -rs >/dev/null 2>&1 || true
+    [ -n "${SWAYSOCK:-}" ] && swaymsg reload >/dev/null 2>&1 || true
+    notify-send -h string:x-canonical-private-synchronous:theme_notif -u low \
+        'Theme updated' 'Catppuccin Mocha applied'
+}
+
+apply_mode() {
+    case "$1" in
+        catppuccin-mocha|"Catppuccin Mocha (fixed)")
+            apply_catppuccin_mocha
+            ;;
+        wallpaper|"Wallpaper Dynamic (matugen)")
+            if [ -e "$HOME/.config/sway/current_wallpaper" ]; then
+                "$SCRIPT_DIR/sway-wallpaper" --apply
+            else
+                notify-send 'No wallpaper selected' 'Pick a wallpaper with Super+W first'
+            fi
+            ;;
+        *)
+            echo "Usage: sway-theme [wallpaper|catppuccin-mocha]" >&2
+            exit 2
+            ;;
+    esac
+}
+
+if [ -n "${1:-}" ]; then
+    apply_mode "$1"
+    exit 0
+fi
+
+choice="$(printf '%s\n' \
+    'Wallpaper Dynamic (matugen)' \
+    'Catppuccin Mocha (fixed)' \
+    | fuzzel --dmenu --prompt 'Theme: ')" || exit 0
+[ -n "${choice:-}" ] || exit 0
+apply_mode "$choice"

@@ -2,68 +2,126 @@
   "layer": "top",
   "exclusive": true,
   "position": "top",
-  "height": 30,
   "spacing": 4,
-  "margin-top": 0,
-  "margin-left": 0,
-  "margin-right": 0,
+  "margin-top": 4,
+  "margin-left": 8,
+  "margin-right": 8,
   "modules-left": [
     "sway/workspaces",
-    "sway/mode"
+    "sway/mode",
+    "sway/language"
   ],
   "modules-center": [
     "sway/window"
   ],
   "modules-right": [
+    "custom/recording",
+    "custom/swaync",
+    "custom/inhibit",
     "pulseaudio",
     "network",
-    "cpu",
-    "memory",
     "battery",
     "clock",
-    "tray"
+    "tray",
+    "custom/power"
   ],
   "sway/workspaces": {
     "disable-scroll": true,
+    "all-outputs": true,
     "format": "{name}"
   },
+  "sway/mode": {
+    "format": "{}"
+  },
+  "sway/language": {
+    "format": "{short}",
+    "tooltip-format": "Layout: {long} — click to switch (us/ara)",
+    "on-click": "swaymsg input type:keyboard xkb_switch_layout next"
+  },
   "sway/window": {
-    "max-length": 60
+    "max-length": 55
+  },
+  "custom/recording": {
+    "exec": "$HOME/.config/sway/scripts/sway-record-status",
+    "return-type": "json",
+    "interval": 2,
+    "signal": 8,
+    "on-click": "$HOME/.config/sway/scripts/sway-record",
+    "on-click-right": "$HOME/.config/sway/scripts/sway-record --audio",
+    "on-click-middle": "$HOME/.config/sway/scripts/sway-record --system"
+  },
+  "custom/swaync": {
+    "tooltip": true,
+    "tooltip-format": "Left Click: Notification Center\nRight Click: Do not Disturb",
+    "format": "{} {icon}",
+    "format-icons": {
+      "notification": "<span foreground='#f38ba8'><sup></sup></span>",
+      "none": "",
+      "dnd-notification": "<span foreground='#f38ba8'><sup></sup></span>",
+      "dnd-none": "",
+      "inhibited-notification": "<span foreground='#f38ba8'><sup></sup></span>",
+      "inhibited-none": "",
+      "dnd-inhibited-notification": "<span foreground='#f38ba8'><sup></sup></span>",
+      "dnd-inhibited-none": ""
+    },
+    "return-type": "json",
+    "interval": "once",
+    "exec-if": "command -v swaync-client",
+    "exec": "swaync-client -swb 2>/dev/null || echo '{\"text\": \"\", \"tooltip\": \"swaync not installed\", \"class\": \"none\"}'",
+    "on-click": "command -v swaync-client >/dev/null && sleep 0.1 && swaync-client -t -sw",
+    "on-click-right": "command -v swaync-client >/dev/null && swaync-client -d -sw",
+    "escape": true
+  },
+  "custom/inhibit": {
+    "exec": "$HOME/.config/sway/scripts/sway-inhibit-status",
+    "return-type": "json",
+    "interval": 2,
+    "signal": 9,
+    "tooltip": true,
+    "on-click": "$HOME/.config/sway/scripts/sway-inhibit-toggle"
   },
   "pulseaudio": {
-    "format": "{volume}% {icon}",
-    "format-muted": "muted",
-    "on-click": "~/.config/sway/scripts/sway-volume --toggle"
+    "format": "{icon} {volume}%",
+    "format-muted": "󰖁",
+    "format-icons": {
+      "default": ["", "", "󰕾", ""]
+    },
+    "on-click": "$HOME/.config/sway/scripts/sway-volume --toggle",
+    "on-click-right": "pavucontrol -t 3",
+    "on-scroll-up": "$HOME/.config/sway/scripts/sway-volume --inc",
+    "on-scroll-down": "$HOME/.config/sway/scripts/sway-volume --dec"
   },
   "network": {
-    "format-wifi": "{essid} {signalStrength}%",
-    "format-disconnected": "offline",
-    "interval": 10
-  },
-  "cpu": {
-    "format": "cpu {usage}%",
-    "interval": 5
-  },
-  "memory": {
-    "format": "mem {}%",
-    "interval": 5
+    "format-wifi": "{icon}",
+    "format-ethernet": "󰌘",
+    "format-disconnected": "󰌙",
+    "tooltip-format-wifi": "{essid} {signalStrength}%",
+    "on-click": "foot -a float-term nmtui",
+    "format-icons": ["󰤯", "󰤟", "󰤢", "󰤥", "󰤨"]
   },
   "battery": {
-    "format": "{capacity}% {icon}",
-    "format-icons": [
-      "",
-      "",
-      "",
-      "",
-      ""
-    ],
-    "interval": 10
+    "states": {
+      "warning": 30,
+      "critical": 15
+    },
+    "format": "{icon} {capacity}%",
+    "format-charging": " {capacity}%",
+    "format-plugged": "󱘖 {capacity}%",
+    "format-icons": ["󰂎", "󰁺", "󰁻", "󰁼", "󰁽", "󰁾", "󰁿", "󰂀", "󰂁", "󰂂", "󰁹"]
   },
   "clock": {
-    "format": "{:%H:%M}",
-    "tooltip-format": "{:%A %d %B}"
+    "interval": 1,
+    "format": " {:%I:%M %p}",
+    "format-alt": " {:%H:%M   %Y-%m-%d}"
   },
   "tray": {
+    "icon-size": 18,
     "spacing": 6
+  },
+  "custom/power": {
+    "format": "⏻",
+    "on-click": "$HOME/.config/sway/scripts/sway-power",
+    "tooltip": true,
+    "tooltip-format": "Logout Menu"
   }
 }

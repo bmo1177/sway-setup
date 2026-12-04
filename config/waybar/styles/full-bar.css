@@ -56,6 +56,7 @@ window#waybar {
 #bluetooth,
 #backlight,
 #idle_inhibitor,
+#custom-inhibit,
 #language,
 #pulseaudio,
 #cpu,
@@ -63,7 +64,13 @@ window#waybar {
 #temperature,
 #tray,
 #custom-power,
-#custom-swaync {
+#custom-swaync,
+#custom-launcher-term,
+#custom-launcher-browser,
+#custom-launcher-files,
+#custom-launcher-code,
+#custom-launcher-obsidian,
+#custom-launcher-warp {
 	padding: 0 10px;
 	color: @on_surface;
 }
@@ -77,6 +84,25 @@ window#waybar {
 	color: @tertiary;
 }
 
-#battery.critical:not(.charging) {
+#battery.critical:not(.charging),
+#network.disconnected,
+#custom-power {
 	color: @error;
+}
+
+#custom-inhibit.activated {
+	color: @tertiary;
+}
+
+#custom-recording.recording {
+	color: @on_primary;
+	background: @error;
+	border-radius: 8px;
+	padding: 0 8px;
+	margin: 3px 4px;
+}
+
+#custom-recording.idle {
+	padding: 0;
+	margin: 0;
 }

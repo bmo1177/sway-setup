@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# sway-clipboard — pick clipboard history via fuzzel without clobbering on Esc,
+# with optional clear-history action.
+set -euo pipefail
+
+CLEAR_LABEL="[Clear clipboard history]"
+
+if [ "${1:-}" = "--clear" ]; then
+    cliphist wipe
+    wl-copy -c 2>/dev/null || true
+    notify-send -u low 'Clipboard' 'History cleared'
+    exit 0
+fi
+
+entries="$(cliphist list || true)"
+if [ -z "$entries" ]; then
+    notify-send -u low 'Clipboard' 'History is empty'
+    exit 0
+fi
+
+choice="$(printf '%s\n%s\n' "$entries" "$CLEAR_LABEL" | fuzzel --dmenu --prompt 'Clipboard: ')" || exit 0
+[ -n "${choice:-}" ] || exit 0
+
+if [ "$choice" = "$CLEAR_LABEL" ]; then
+    cliphist wipe
+    wl-copy -c 2>/dev/null || true
+    notify-send -u low 'Clipboard' 'History cleared'
+    exit 0
+fi
+
+printf '%s\n' "$choice" | cliphist decode | wl-copy

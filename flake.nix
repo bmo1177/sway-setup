@@ -1,37 +1,68 @@
 {
-  description = "sway_setup — NixOS Sway rice: SwayFX + Islands Waybar, Catppuccin Mocha, matugen theming, recording studio";
+  description = "sway_setup — NixOS Sway rice: SwayFX + Islands Waybar, Matugen theming, recording studio";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
 
-  outputs = { nixpkgs, ... }:
+  outputs =
+    { nixpkgs, ... }:
     let
-      pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      # Importable NixOS module (README: import via configuration.nix).
       nixosModules.default = import ./nixos/sway.nix;
 
-      # DevShell with the key tools of the rice.
-      devShells.x86_64-linux.default = pkgs.mkShell {
-        name = "sway_setup";
-        packages = with pkgs; [
-          # rice core
-          matugen
-          awww
-          swaynotificationcenter
-          wlogout
-          waybar
-          foot
-          fuzzel
-          kanshi
-          # recording studio
-          wf-recorder
-          slurp
-          # window switching / overlays
-          swayr
-          wshowkeys
-          sov
-        ];
-      };
+      devShells = forAllSystems (pkgs: {
+        default = pkgs.mkShell {
+          name = "sway_setup";
+          packages = with pkgs; [
+            # rice core
+            matugen
+            awww
+            swaynotificationcenter
+            wlogout
+            waybar
+            foot
+            fuzzel
+            kanshi
+            # recording studio
+            wf-recorder
+            slurp
+            # window switching / overlays
+            swayr
+            wshowkeys
+            sov
+            # lint / checks
+            shellcheck
+            jq
+          ];
+        };
+      });
+
+      checks = forAllSystems (pkgs: {
+        lint =
+          pkgs.runCommand "sway-setup-lint"
+            {
+              nativeBuildInputs = with pkgs; [
+                bash
+                jq
+                fuzzel
+                shellcheck
+              ];
+            }
+            ''
+              src=${./.}
+              bash -n "$src/install.sh" "$src"/config/sway/scripts/*
+              shellcheck -S warning "$src/install.sh" "$src"/config/sway/scripts/*
+              jq empty "$src/config/waybar/configs/bintang-default"
+              jq empty "$src/config/waybar/configs/compact"
+              jq empty "$src/config/swaync/config.json"
+              fuzzel --check-config --config="$src/config/fuzzel/fuzzel.ini"
+              touch "$out"
+            '';
+      });
     };
 }
