@@ -1,6 +1,6 @@
 # sway_setup — Catppuccin Mocha Sway rice on NixOS
 
-[![CI](https://github.com/bmo1177/sway-setup/actions/workflows/ci.yml/badge.svg)](https://github.com/bmo1177/sway-setup/actions/workflows/ci.yml)
+[![CI](https://github.com/bmo1177/sway_setup/actions/workflows/ci.yml/badge.svg)](https://github.com/bmo1177/sway_setup/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![NixOS](https://img.shields.io/badge/NixOS-26.05-5277C3?logo=nixos&logoColor=white)](https://nixos.org)
 
@@ -63,7 +63,7 @@ re-run.
 ```nix
 # flake.nix
 {
-  inputs.sway_setup.url = "github:bmo1177/sway-setup";
+  inputs.sway_setup.url = "github:bmo1177/sway_setup";
 
   outputs = { nixpkgs, sway_setup, ... }: {
     nixosConfigurations.<host> = nixpkgs.lib.nixosSystem {
@@ -97,7 +97,7 @@ sudo nixos-rebuild switch
 ### 2. Dotfiles
 
 ```bash
-git clone https://github.com/bmo1177/sway-setup.git
+git clone https://github.com/bmo1177/sway_setup.git
 cd sway_setup
 ./install.sh           # copy mode (default)
 # ./install.sh --link  # live-symlink ~/.config/<dir> -> repo/config/<dir>
