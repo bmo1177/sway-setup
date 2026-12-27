@@ -60,6 +60,10 @@
               jq empty "$src/config/waybar/configs/bintang-default"
               jq empty "$src/config/waybar/configs/compact"
               jq empty "$src/config/swaync/config.json"
+              export HOME="$TMPDIR/home"
+              export LC_ALL=C.UTF-8
+              mkdir -p "$HOME/.config/fuzzel"
+              cp "$src/config/fuzzel/colors.ini" "$HOME/.config/fuzzel/colors.ini"
               fuzzel --check-config --config="$src/config/fuzzel/fuzzel.ini"
               touch "$out"
             '';
